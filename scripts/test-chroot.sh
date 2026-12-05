@@ -15,7 +15,7 @@
 set -eu
 
 MEOW_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-X2M_DIR="${X2M_DIR:-/home/llluz/xbps2meow}"
+X2M_DIR="${X2M_DIR:-/home/llluz/meowlinux/xbps2meow}"
 ROOT="${ROOT:-$MEOW_DIR/.test-rootfs}"
 REPO="https://repo-default.voidlinux.org/current"
 LIVE="https://repo-default.voidlinux.org/live/current"

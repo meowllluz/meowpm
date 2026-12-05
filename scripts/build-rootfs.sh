@@ -20,8 +20,8 @@ set -eu
 trap 'echo "build-rootfs: ОШИБКА на строке $LINENO" >&2' ERR
 
 MEOW_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-X2M_DIR="${X2M_DIR:-/home/llluz/xbps2meow}"
-OVERLAYS_DIR="${OVERLAYS_DIR:-/home/llluz/OVERLAYS}"
+X2M_DIR="${X2M_DIR:-/home/llluz/meowlinux/xbps2meow}"
+OVERLAYS_DIR="${OVERLAYS_DIR:-/home/llluz/meowlinux/OVERLAYS}"
 ROOT="${ROOT:-$MEOW_DIR/.build-rootfs}"
 REPO="https://repo-default.voidlinux.org/current"
 LIVE="https://repo-default.voidlinux.org/live/current"
