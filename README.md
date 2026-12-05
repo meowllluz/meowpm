@@ -31,6 +31,7 @@ total: 3. proceed? [Y/n]
 | `meow info <pkg>` | Name, version, architecture and description from the index |
 | `meow enable` / `meow disable <svc>` | Enables or disables a runit service (`/etc/sv` ↔ `/var/service`) |
 | `meow etc-update` | Merges configuration files updated by packages (`*.meow-new`) |
+| `meow autorun` | Runs the hooks the last transaction left behind — `ldconfig`, `dracut`, font/icon/mime caches (`-n` — print only, `--all` — ignore the queue) |
 | `meow clean` | Clears the package cache and logs older than 30 days |
 | `meow log [txid]` | Lists transactions, or prints the log of one |
 
@@ -65,16 +66,30 @@ index; the cache (`/var/cache/meow`) is reused only when the hash matches.
 comparison plus a separate revision after `_` (`1.2.3_4` > `1.2.3_1`), with
 `alpha < beta < pre < rc < pl`.
 
-**No automatic hooks.** meow runs no triggers and no post-install hooks. Whether a
-system cache needs refreshing, the initramfs rebuilt or a service restarted is the
-admin's call:
+**No automatic hooks — but they are queued.** meow never runs triggers behind your
+back, and it never forgets them either. When a transaction finishes, the hooks it
+invalidated are recorded in `/var/db/meow/hooks.pending` and one line goes to
+stderr: `run: doas meow autorun`. `meow autorun` then executes exactly those:
 
-- after an install or upgrade meow prints hints to stderr — `dracut --force`
-  (kernel), `ldconfig` (shared libraries), `fc-cache -fv` (fonts),
-  `update-ca-certificates`, `udevadm control --reload-rules`,
-  `update-desktop-database`, `glib-compile-schemas`, … — and that is all it does
-  about them;
-- package INSTALL/REMOVE scripts do run, but only with the phases XBPS defines
+| Hook | Command |
+|---|---|
+| `ldconfig` | `ldconfig` — the linker cache |
+| `dracut` | `depmod -a <kver>` + `dracut --force` for every kernel the transaction touched |
+| `ca` | `update-ca-certificates` |
+| `fonts` | `fc-cache -f` |
+| `udev` | `udevadm control --reload-rules` |
+| `desktop` | `update-desktop-database -q /usr/share/applications` |
+| `gschema` | `glib-compile-schemas /usr/share/glib-2.0/schemas` |
+| `icons` | `gtk-update-icon-cache -q -t -f` per theme directory |
+| `mime` | `update-mime-database /usr/share/mime` |
+
+A hook whose binary is not installed is skipped with a note; a hook that fails
+stays in the queue for the next run and makes `meow autorun` exit non-zero. `-n`
+prints the command lines instead of running them, `--all` ignores the queue and
+runs every hook (first aid for a stale cache). Under `--root` nothing is executed,
+only printed. Still yours to decide:
+
+- INSTALL/REMOVE scripts do run, but only with the phases XBPS defines
   (`pre`/`post`, `pre-remove`/`post-remove`), no extra ones;
 - config merges are always a separate command (`meow etc-update`), never a side
   effect of an upgrade;
@@ -180,7 +195,8 @@ as orphans.
 
 To save you the search: downgrades are intentionally unsupported; there is no
 version hold/pinning, no installing of local `.xbps` files, no repository
-signature verification (only the package sha256), no hooks, and no separate
+signature verification (only the package sha256), xbps-style automatic triggers
+(hooks are queued for `meow autorun` instead), and no separate
 `meow autoremove` command (the cascade lives in `remove -R`).
 
 ## About the project

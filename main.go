@@ -73,6 +73,7 @@ func usage() {
 	enable <svc>      enable runit service
 	disable <svc>     disable runit service
 	etc-update        merge .meow-new configs
+	autorun           run pending hooks (ldconfig, dracut, caches)
 	clean             clean cache and old logs
 	log [txid]        show transaction log
 
@@ -129,6 +130,8 @@ func dispatch(cmd string, args []string) error {
 		return cmdDisable(args)
 	case "etc-update":
 		return cmdEtcUpdate()
+	case "autorun":
+		return cmdAutorun(cfg, args)
 	case "clean":
 		return cmdClean()
 	}
@@ -375,6 +378,7 @@ func cmdInstall(cfg *Config, args []string) error {
 	}
 	fmt.Fprintf(os.Stderr, "[%d/%d 100%%] done\n", total, total)
 	j.remove()
+	recordHooks(installed)
 	emitWarnings(cfg, installed, logf)
 	return nil
 }
@@ -500,6 +504,7 @@ func cmdUpgrade(cfg *Config, args []string) error {
 	}
 	fmt.Fprintf(os.Stderr, "[%d/%d 100%%] done\n", total, total)
 	j.remove()
+	recordHooks(installed)
 	emitWarnings(cfg, installed, logf)
 	return nil
 }

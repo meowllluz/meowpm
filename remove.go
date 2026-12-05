@@ -192,6 +192,7 @@ func cmdRemove(cfg *Config, args []string) error {
 		return err
 	}
 	defer logf.Close()
+	var removed []*Pkg
 	for _, name := range targets {
 		pkg, err := readPkg(name)
 		if err != nil {
@@ -201,6 +202,9 @@ func cmdRemove(cfg *Config, args []string) error {
 		if err := removeOne(pkg, logf); err != nil {
 			return err
 		}
+		removed = append(removed, pkg)
 	}
+	// удаление .so/шрифтов тоже оставляет кеши протухшими
+	recordHooks(removed)
 	return nil
 }

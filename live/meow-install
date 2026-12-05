@@ -218,6 +218,9 @@ else
     dracut --force /boot/initramfs.img "$KVER"
 fi
 [ -f /boot/initramfs.img ] || { echo "meow-install: dracut produced no initramfs" >&2; exit 1; }
+# the install transaction left entry/initramfs debts in meow's autorun queue;
+# the installer has just done both by hand, so drop the queue
+rm -f /var/db/meow/hooks.pending
 
 # systemd-boot: on firmware/VMs where EFI variables are not writable bootctl
 # still copies its files but exits non-zero ("Failed to write
