@@ -4,22 +4,24 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 )
 
 // Void ставит ядра как linux6.12 / linux6.1, метапакет — linux, есть и linux-lts
 var kernelRe = regexp.MustCompile(`^linux([0-9]+(\.[0-9]+)*)?$|^linux-lts$`)
 
-// что именно протухло после транзакции — по ключу хука
+// что именно протухло после транзакции — по ключу хука.
+// %s — эскалатор из pm.conf (doas или sudo).
 var hookWarn = map[string]string{
-	"ldconfig": "warning: libs updated",
-	"dracut":   "warning: kernel updated",
-	"fonts":    "warning: fonts updated",
-	"ca":       "warning: ca certs updated",
-	"udev":     "warning: udev rules updated",
-	"desktop":  "warning: desktop db stale",
-	"gschema":  "warning: glib schemas stale",
-	"icons":    "warning: icon cache stale",
-	"mime":     "warning: mime db stale",
+	"ldconfig": "warning: libs updated, run: %s ldconfig",
+	"dracut":   "warning: kernel updated, run: %s dracut --force",
+	"fonts":    "warning: fonts updated, run: fc-cache -fv",
+	"ca":       "warning: ca certs updated, run: %s update-ca-certificates",
+	"udev":     "warning: udev rules updated, run: %s udevadm control --reload-rules",
+	"desktop":  "warning: desktop db stale, run: update-desktop-database",
+	"gschema":  "warning: glib schemas stale, run: glib-compile-schemas /usr/share/glib-2.0/schemas",
+	"icons":    "warning: icon cache stale, run: gtk-update-icon-cache",
+	"mime":     "warning: mime db stale, run: update-mime-database /usr/share/mime",
 }
 
 // emitWarnings prints small orange warnings to stderr (or logf if not a tty).
@@ -49,10 +51,16 @@ func emitWarnings(cfg *Config, pkgs []*Pkg, logf *os.File) {
 	for _, key := range hookOrder {
 		for _, h := range hooks {
 			if h == key {
-				say(hookWarn[key])
+				msg := hookWarn[key]
+				if strings.Contains(msg, "%s") {
+					msg = fmt.Sprintf(msg, cfg.Escalator)
+				}
+				say(msg)
 				break
 			}
 		}
 	}
-	say("run: " + cfg.Escalator + " meow autorun")
+	if len(hooks) > 1 {
+		say("or run them all at once: " + cfg.Escalator + " meow autorun")
+	}
 }
