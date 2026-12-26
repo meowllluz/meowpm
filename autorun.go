@@ -304,7 +304,7 @@ func cmdAutorun(cfg *Config, args []string) error {
 	if rootDir != "" {
 		// под alt-root хуки трогали бы хост — только показываем
 		dryRun = true
-		fmt.Fprintln(os.Stderr, "alt-root: хуки не выполняются, показываю команды")
+		fmt.Fprintln(os.Stderr, "alt-root: hooks are not executed, showing commands")
 	}
 
 	var todo []string
@@ -321,12 +321,12 @@ func cmdAutorun(cfg *Config, args []string) error {
 		}
 	}
 	if len(todo) == 0 {
-		fmt.Fprintln(os.Stderr, "meow: нет отложенных хуков")
+		fmt.Fprintln(os.Stderr, "meow: no pending hooks")
 		return nil
 	}
 
 	if os.Geteuid() != 0 && !dryRun {
-		fmt.Fprintf(os.Stderr, "warning: не root — %s часть хуков не сможет писать\n", cfg.Escalator)
+		fmt.Fprintf(os.Stderr, "warning: not root — %s is needed to run some hooks\n", cfg.Escalator)
 	}
 
 	failed := []string{}
@@ -334,7 +334,7 @@ func cmdAutorun(cfg *Config, args []string) error {
 	for i, key := range todo {
 		cmds := hookCmds(key, st)
 		if len(cmds) == 0 {
-			fmt.Fprintf(os.Stderr, "[autorun %d/%d] skip %s: нет целей\n", i+1, len(todo), key)
+			fmt.Fprintf(os.Stderr, "[autorun %d/%d] skip %s: no targets\n", i+1, len(todo), key)
 			continue
 		}
 		fmt.Fprintf(os.Stderr, "[autorun %d/%d] %s\n", i+1, len(todo), hookTitle(key))
@@ -342,7 +342,7 @@ func cmdAutorun(cfg *Config, args []string) error {
 		for _, c := range cmds {
 			bin := resolveBin(c[0])
 			if bin == "" {
-				fmt.Fprintf(os.Stderr, "  skip: %s не установлен\n", c[0])
+				fmt.Fprintf(os.Stderr, "  skip: %s is not installed\n", c[0])
 				continue
 			}
 			line := strings.Join(c, " ")
@@ -371,7 +371,7 @@ func cmdAutorun(cfg *Config, args []string) error {
 
 	if len(failed) == 0 {
 		st.clear()
-		fmt.Fprintf(os.Stderr, "autorun: готово, выполнено команд: %d\n", ran)
+		fmt.Fprintf(os.Stderr, "autorun: done, %d commands executed\n", ran)
 		return nil
 	}
 	// провалившиеся хуки остаются в очереди на следующий заход
@@ -379,5 +379,5 @@ func cmdAutorun(cfg *Config, args []string) error {
 	if err := st.save(); err != nil {
 		return err
 	}
-	return fmt.Errorf("autorun: не выполнено: %s", strings.Join(failed, ", "))
+	return fmt.Errorf("autorun: failed: %s", strings.Join(failed, ", "))
 }
