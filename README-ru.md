@@ -22,14 +22,14 @@ English: [README.md](README.md)
 |---|---|
 | `meow sync` | Тянет `<arch>-repodata` из репозиториев, парсит `index.plist`, обновляет кеш |
 | `meow install <pkg>...` | Ставит пакет с зависимостями (`-y` без вопроса, `-n` dry run) |
-| `meow remove <pkg>...` | Удаляет (`-R` каскад вместе с осиротевшими авто-зависимостями, `-n`, `-y`) |
+| `meow remove <pkg>...` | Удаляет (`-R` каскад вместе с осиротевшими авто-зависимостями, `--orphans` удалить только сирот, `-n`, `-y`) |
 | `meow upgrade` | Обновляет всё до версий из индекса (`-n`) |
 | `meow repair` | Доводит прерванную транзакцию по журналу |
 | `meow list` | Установленные пакеты |
 | `meow search <query>` | Поиск по именам и описаниям в кеше индекса |
 | `meow info <pkg>` | Имя, версия, архитектура, описание |
-| `meow enable` / `disable <svc>` | runit-сервис `/etc/sv` ↔ `/var/service` |
-| `meow etc-update` | Слияние конфигов `*.meow-new` |
+| `meow enable` / `disable <svc>` | runit-сервис `/etc/sv` ↔ `/var/service` (только симлинк, runsvdir сам запускает/останавливает) |
+| `meow etc-update` | Слияние конфигов `*.meow-new` (не трогает `/etc/os-release` и `/etc/fastfetch/`) |
 | `meow autorun` | Выполняет хуки, накопленные последней транзакцией (`-n` печать, `--all` мимо очереди) |
 | `meow clean` | Чистит кеш пакетов и логи старше 30 дней |
 | `meow log [txid]` | Список транзакций или лог одной |
@@ -172,7 +172,7 @@ meow. После этого xbps можно снести, а meow будет о�
 
 Нет downgrade, hold/pinning, установки локальных `.xbps`, проверки подписи
 репозитория (только sha256 пакета), автоматических триггеров как в xbps (хуки ждут
-`meow autorun`), отдельного `autoremove` (это `remove -R`).
+`meow autorun`), автоматического `autoremove` — это `meow remove --orphans` (или `remove -R`).
 
 ## О проекте
 

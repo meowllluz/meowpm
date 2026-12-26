@@ -26,6 +26,10 @@ type Pkg struct {
 	InstallDate  string              `json:"install_date"`
 	Auto         bool                `json:"auto"`
 	Status       string              `json:"status"`
+	// Origin пусто — обычный пакет из репозитория; "meta" — собран по рецепту meta.
+	Origin     string `json:"origin,omitempty"`
+	MetaRepo   string `json:"meta_repo,omitempty"`
+	MetaCommit string `json:"meta_commit,omitempty"`
 }
 
 type Installed struct {

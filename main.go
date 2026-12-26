@@ -63,8 +63,8 @@ func usage() {
 
 	commands:
 	sync              update repository index
-	install <pkg>     install package (-y skip prompt, -n dry-run)
-	remove <pkg>      remove package (-R cascade, -n dry-run, -y skip prompt)
+	install <pkg>     install package (-y skip prompt, -n dry-run, --dep mark as dependency)
+	remove <pkg>      remove package (-R cascade, --orphans autoremove, -n dry-run, -y skip prompt)
 	upgrade           upgrade installed packages (-n dry-run)
 	repair            resume interrupted transaction
 	list              list installed packages
@@ -180,7 +180,11 @@ func cmdList() error {
 		return err
 	}
 	for _, e := range list {
-		fmt.Println(e.Name, e.Version)
+		mark := ""
+		if p, err := readPkg(e.Name); err == nil && p.Origin == "meta" {
+			mark = " [meta]"
+		}
+		fmt.Println(e.Name, e.Version+mark)
 	}
 	return nil
 }
@@ -253,6 +257,7 @@ func cmdLog(args []string) error {
 func cmdInstall(cfg *Config, args []string) error {
 	auto := false
 	dryRun := false
+	depFlag := false
 	var names []string
 	for _, a := range args {
 		switch a {
@@ -260,6 +265,8 @@ func cmdInstall(cfg *Config, args []string) error {
 			auto = true
 		case "-n", "--dry-run":
 			dryRun = true
+		case "--dep":
+			depFlag = true
 		default:
 			names = append(names, a)
 		}
@@ -366,7 +373,7 @@ func cmdInstall(cfg *Config, args []string) error {
 		pct := (i * 100) / total
 		fmt.Fprintf(os.Stderr, "[%d/%d %d%%] installing %s-%s\n",
 			i+1, total, pct, p.Pkgname, p.Version)
-		isAuto := !requested[p.Pkgname]
+		isAuto := depFlag || !requested[p.Pkgname]
 		if err := installOne(cfg, p, queue[i].Update, isAuto, j, i, logf); err != nil {
 			return err
 		}
@@ -640,10 +647,8 @@ func cmdEnable(args []string) error {
 	if _, err := os.Lstat(dst); err == nil {
 		return fmt.Errorf("service %s is already enabled", name)
 	}
-	if err := os.Symlink(filepath.Join("/etc/sv", name), dst); err != nil {
-		return err
-	}
-	return runCmd(nil, "sv", "up", name)
+	// runit (runsvdir) сам подхватывает сервис по появлению симлинка.
+	return os.Symlink(filepath.Join("/etc/sv", name), dst)
 }
 
 func cmdDisable(args []string) error {
@@ -655,8 +660,21 @@ func cmdDisable(args []string) error {
 	if _, err := os.Lstat(dst); err != nil {
 		return fmt.Errorf("service %s is not enabled", name)
 	}
-	_ = runCmd(nil, "sv", "stop", name)
+	// runsvdir сам остановит сервис, когда симлинк исчезнет.
 	return os.Remove(dst)
+}
+
+// etcUpdateSkip — то, что etc-update не имеет права перезаписывать: брендинг
+// дистрибутива. Новый файл просто отбрасывается, оригинал остаётся.
+var etcUpdateSkip = []string{"/etc/os-release", "/etc/fastfetch/"}
+
+func etcProtected(path string) bool {
+	for _, s := range etcUpdateSkip {
+		if path == s || strings.HasPrefix(path, strings.TrimSuffix(s, "/")+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func cmdEtcUpdate() error {
@@ -670,6 +688,11 @@ func cmdEtcUpdate() error {
 	in := bufio.NewReader(os.Stdin)
 	for _, f := range files {
 		orig := strings.TrimSuffix(f, ".meow-new")
+		if etcProtected(orig) {
+			fmt.Printf("%s: keep (protected)\n", orig)
+			os.Remove(f)
+			continue
+		}
 		fmt.Printf("%s\n[r]eplace [k]eep [d]elete [q]uit: ", orig)
 		line, _ := in.ReadString('\n')
 		switch strings.TrimSpace(line) {

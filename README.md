@@ -21,15 +21,15 @@ Russian: [README-ru.md](README-ru.md)
 | Command | Does |
 |---|---|
 | `meow sync` | Fetch `<arch>-repodata` from the repos, parse `index.plist`, refresh the cache |
-| `meow install <pkg>...` | Install with dependencies (`-y` no prompt, `-n` dry run) |
-| `meow remove <pkg>...` | Remove (`-R` cascade incl. orphaned auto-deps, `-n`, `-y`) |
+| `meow install <pkg>...` | Install with dependencies (`-y` no prompt, `-n` dry run, `--dep` mark the requested ones as dependencies) |
+| `meow remove <pkg>...` | Remove (`-R` cascade incl. orphaned auto-deps, `--orphans` remove orphans only, `-n`, `-y`) |
 | `meow upgrade` | Upgrade everything to index versions (`-n`) |
 | `meow repair` | Finish an interrupted transaction from the journal |
 | `meow list` | Installed packages |
 | `meow search <query>` | Search names and descriptions in the cached index |
 | `meow info <pkg>` | Name, version, arch, description |
-| `meow enable` / `disable <svc>` | runit service `/etc/sv` ↔ `/var/service` |
-| `meow etc-update` | Merge `*.meow-new` configs |
+| `meow enable` / `disable <svc>` | runit service `/etc/sv` ↔ `/var/service` (symlink only, runsvdir starts/stops it) |
+| `meow etc-update` | Merge `*.meow-new` configs (never touches `/etc/os-release` and `/etc/fastfetch/`) |
 | `meow autorun` | Run the hooks the last transaction queued (`-n` print, `--all` ignore queue) |
 | `meow clean` | Drop the package cache and logs older than 30 days |
 | `meow log [txid]` | List transactions or dump one |
@@ -171,7 +171,7 @@ orphans.
 
 No downgrade, no hold/pinning, no installing local `.xbps`, no repo signature
 verification (package sha256 only), no xbps-style automatic triggers (hooks wait for
-`meow autorun`), no separate `autoremove` (it's `remove -R`).
+`meow autorun`), no automatic `autoremove` — that's `meow remove --orphans` (or `remove -R`).
 
 ## About
 

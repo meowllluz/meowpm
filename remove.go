@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -142,8 +143,59 @@ func cascade(targets []string) ([]string, error) {
 	return out, nil
 }
 
+// findOrphans возвращает auto-пакеты, которые больше никому не нужны: на них
+// не ссылается ни один установленный пакет (ни прямо, ни через цепочку auto).
+func findOrphans() ([]string, error) {
+	inst, err := readInstalled()
+	if err != nil {
+		return nil, err
+	}
+	rc, _ := loadRepoCache() // кэша может не быть — резолвим по именам
+	deps := map[string][]string{}
+	for _, e := range inst {
+		p, err := readPkg(e.Name)
+		if err != nil {
+			continue
+		}
+		for _, d := range p.RunDepends {
+			if rc != nil {
+				deps[e.Name] = append(deps[e.Name], rc.resolveAll(d)...)
+			} else {
+				deps[e.Name] = append(deps[e.Name], d)
+			}
+		}
+	}
+	needed := map[string]bool{}
+	var queue []string
+	for _, e := range inst {
+		if !e.Auto {
+			needed[e.Name] = true
+			queue = append(queue, e.Name)
+		}
+	}
+	for len(queue) > 0 {
+		x := queue[0]
+		queue = queue[1:]
+		for _, d := range deps[x] {
+			if !needed[d] {
+				needed[d] = true
+				queue = append(queue, d)
+			}
+		}
+	}
+	var out []string
+	for _, e := range inst {
+		if e.Auto && !needed[e.Name] {
+			out = append(out, e.Name)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
 func cmdRemove(cfg *Config, args []string) error {
 	cascadeFlag := false
+	orphansFlag := false
 	dryRun := false
 	auto := false
 	var targets []string
@@ -151,6 +203,8 @@ func cmdRemove(cfg *Config, args []string) error {
 		switch a {
 		case "-R":
 			cascadeFlag = true
+		case "--orphans":
+			orphansFlag = true
 		case "-n", "--dry-run":
 			dryRun = true
 		case "-y":
@@ -159,8 +213,19 @@ func cmdRemove(cfg *Config, args []string) error {
 			targets = append(targets, a)
 		}
 	}
+	if orphansFlag {
+		o, err := findOrphans()
+		if err != nil {
+			return err
+		}
+		targets = append(targets, o...)
+	}
 	if len(targets) == 0 {
-		return fmt.Errorf("usage: meow remove [-R] [-n] [-y] <pkg>...")
+		if orphansFlag {
+			fmt.Println("no orphans")
+			return nil
+		}
+		return fmt.Errorf("usage: meow remove [-R] [--orphans] [-n] [-y] <pkg>...")
 	}
 	for _, t := range targets {
 		if cfg.Ignore[t] {
