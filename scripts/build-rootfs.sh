@@ -21,6 +21,7 @@ trap 'echo "build-rootfs: ОШИБКА на строке $LINENO" >&2' ERR
 
 MEOW_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 X2M_DIR="${X2M_DIR:-/home/llluz/meowlinux/xbps2meow}"
+META_DIR="${META_DIR:-/home/llluz/meowlinux/meta}"
 OVERLAYS_DIR="${OVERLAYS_DIR:-/home/llluz/meowlinux/OVERLAYS}"
 ROOT="${ROOT:-$MEOW_DIR/.build-rootfs}"
 REPO="https://repo-default.voidlinux.org/current"
@@ -63,9 +64,10 @@ else
     chroot "$ROOT" xbps-install -Sy curl tar zstd shadow runit
     chroot "$ROOT" xbps-install -Sy seatd iwd dbus wpa_supplicant
 
-    echo "== 3/8 сборка meow + xbps2meow =="
+    echo "== 3/8 сборка meow + xbps2meow + meta =="
     (cd "$MEOW_DIR" && go build -o "$ROOT/usr/bin/meow" .)
     (cd "$X2M_DIR" && go build -o "$ROOT/usr/bin/xbps2meow" .)
+    (cd "$META_DIR" && CGO_ENABLED=0 go build -o "$ROOT/usr/bin/meta" .)
 
     echo "== 4/8 перенос xbps -> meow =="
     chroot "$ROOT" /usr/bin/xbps2meow
@@ -141,7 +143,9 @@ LIST="$(zstd -dc "$ARCHIVE" | tar -tvf -)"
 BAD_OWNER="$(printf '%s\n' "$LIST" | awk '$2 != "0/0" {c++} END {print c+0}')"
 SUID="$(printf '%s\n' "$LIST" | awk '$1 ~ /^-/ && $1 ~ /s/ {c++} END {print c+0}')"
 for f in ./etc/shadow ./etc/passwd ./etc/group ./usr/bin/meow; do
-    printf '%s\n' "$LIST" | grep -qx "$f.*" || { echo "build-rootfs: в архиве нет $f" >&2; exit 1; }
+    # имя файла — последняя колонка `tar -tvf`, префиксной проверки недостаточно
+    printf '%s\n' "$LIST" | awk -v p="$f" '$NF == p {found=1} END {exit !found}' \
+        || { echo "build-rootfs: в архиве нет $f" >&2; exit 1; }
 done
 [ "$BAD_OWNER" = 0 ] || { echo "build-rootfs: $BAD_OWNER записей не от root в $ARCHIVE" >&2; exit 1; }
 [ "$SUID" -ge 3 ] || { echo "build-rootfs: в архиве нет setuid-битов ($SUID) — сборка шла не от root?" >&2; exit 1; }
