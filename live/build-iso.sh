@@ -41,6 +41,10 @@ echo 'LANG=C' > /etc/locale.conf
 echo 'root:meow' | chpasswd -c SHA512
 EOF
 
+# Кеш скачанных .xbps (851 МБ) в live-образе не нужен: он уже сжатый, в squashfs
+# почти не ужимается и раздувает ISO.
+rm -rf "$WORK/var/cache/meow" "$WORK/var/cache/xbps"
+
 # включить сервисы по умолчанию: dbus (нужен iwd), iwd (wifi), dhcpcd (сеть/DNS), seatd
 for s in dbus iwd dhcpcd seatd; do
     ln -sf "/etc/sv/$s" "$WORK/etc/runit/runsvdir/default/$s"
@@ -74,8 +78,9 @@ SDBOOT="$(find "$WORK" -name 'systemd-bootx64.efi' | head -1)"
 # --- 5. ISO (UEFI) ---
 echo "== 5/5 ISO =="
 ISO="$LIVE_DIR/.iso"
-cp "$KERNEL" "$ISO/vmlinuz"
-cp "$INITRD" "$ISO/initrd"
+# vmlinuz и initrd уже лежат в efiboot.img (в корне FAT32, куда их кладут mcopy
+# ниже) — systemd-boot читает их оттуда. Копии в корне iso9660 не нужны и
+# весили ещё ~230 МБ.
 
 LCONF="$LIVE_DIR/.loader.conf"; ECONF="$LIVE_DIR/.meow.conf"
 printf 'default meow\ntimeout 3\n' > "$LCONF"
